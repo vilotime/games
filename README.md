@@ -1,12 +1,8 @@
 # 叶初小游戏
 
-通过Vibe Coding，按照一定范式构建的纯 Canvas 小游戏，外壳是一个侧栏 + iframe 的静态页，没有构建步骤、没有后端、没有依赖，
-部署在**腾讯云 EdgeOne**（纯静态托管，仓库 `VILOTIME/games`），自定义域名：<https://games.vilotime.cn/>
+通过Vibe Coding，按照一定范式构建的纯 Canvas 小游戏
 
-> 站点地址只写在根目录的 [`url.txt`](url.txt) 里，换域名只改那一行。
-> 这个仓库和托管平台无关：没有 `CNAME`、没有 `.nojekyll`、没有构建命令 —— EdgeOne / GitHub Pages / 任意静态托管都能直接发根目录。
-
-> **想邀请别人用 AI 帮忙做游戏？** [`docs/AI辅助编程说明.md`](docs/work-with-ai.md) 是给**制作方**看的说明书，
+> **想邀请别人用 AI 帮忙做游戏？** [`docs/work-with-ai.md`](docs/work-with-ai.md) 是给**制作方**看的说明书，
 > 可以直接连同压缩包一起转给对方：怎么装 DSH、怎么打开游戏包、两种提示词写法（**方式一**在对话框里
 > 描述游戏；**方式二**先写 `游戏设计文档.md`，再用一段固定提示词原样复制粘贴）、发现偏差怎么纠、
 > 提交前自检、常见问题。配套的制作者工具包就是仓库里的 `pack/`（`AGENTS.md` + `GAME-INFO.txt` +
@@ -253,7 +249,7 @@ YCGames.load('./games.json').then(function (ds) {
 - **HTTPS**：自定义域名 `games.vilotime.cn` 在 EdgeOne 侧申请/上传证书；Service Worker 和「装成应用」都要求 HTTPS。
 - **备案**：ICP 备案的**接入服务商**要与实际接入一致 —— 如果在 EdgeOne（腾讯云）做境内加速，
   备案的接入就应落在腾讯云（不是的话需要在腾讯云做「接入备案」变更）。备案号在 `index.html` 底部那行页脚里
-（`.site-footer`，和版权那行排在一起，现在是 `京ICP备2026079804号-1`），换号只改那一处。
+  （`.site-footer`，和版权那行排在一起，现在是 `京ICP备2026079804号-1`），换号只改那一处。
 - **版权年限**：起始年写在 `index.html` 的 `<span class="copyright" data-since="2026">`，结尾年由页脚那段小脚本
   取当前年份 —— 2026 年显示 `© 2026 时光不语`，2027 年起自动变成 `© 2026–2027 时光不语`，跨年不用改代码；
   哪天要改起始年只动 `data-since`（禁用 JS 时固定显示起始年，不会出现过期年份）。
