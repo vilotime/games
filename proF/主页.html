@@ -28,18 +28,41 @@
   }
 
   html, body { height: 100%; }
-  /* 细滚动条：平时透明，滚动时才出现（停下 0.7 秒淡出），模仿手机上的叠加式滚动条。
-     · scrollbar-width / scrollbar-color → Firefox、Chromium 121+（Edge / Chrome 新版）
-     · ::-webkit-scrollbar → 老版 Chrome 与 Safari
-     滚动状态由页面底部那段脚本打 .is-scrolling 类控制，滚动本身是原生的，布局不变 */
-  html, body { scrollbar-width: thin; scrollbar-color: transparent transparent; }
-  html.is-scrolling, body.is-scrolling { scrollbar-color: rgba(128, 150, 180, .62) transparent; }
-  html::-webkit-scrollbar, body::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
-  html::-webkit-scrollbar-track, body::-webkit-scrollbar-track { background: transparent; }
-  html::-webkit-scrollbar-thumb, body::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
-  html.is-scrolling::-webkit-scrollbar-thumb, body.is-scrolling::-webkit-scrollbar-thumb {
-    background: rgba(128, 150, 180, .62);
+  /* 细滚动条：滚动时才出现（停下 0.7 秒淡出），模仿手机上的叠加式滚动条。
+     不能用原生滚动条：占位式滚动条会在内容右侧留一条槽，顶部横幅的背景铺不到
+     最右边（右边会缺一小块）。所以把原生滚动条隐藏，按 viewport 的滚动位置画
+     一条 fixed 的叠加滚动条；滚动本身仍是原生的（滚轮 / 触摸 / 键盘都不变）。
+     滚动状态由页面底部那段脚本给滚动容器打 .is-scrolling 类控制。 */
+  html, body { scrollbar-width: none; -ms-overflow-style: none; }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+  .page-scrollbar {
+    position: fixed;
+    top: 4px;
+    right: 2px;
+    bottom: 4px;
+    width: 6px;
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s ease;
   }
+  html.is-scrolling .page-scrollbar,
+  html.is-dragging .page-scrollbar { opacity: 1; }
+  .page-scrollbar .thumb {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 0;
+    border-radius: 3px;
+    background-color: rgba(128, 150, 180, .62);
+    pointer-events: none;
+    touch-action: none;
+  }
+  html.is-scrolling .page-scrollbar .thumb,
+  html.is-dragging .page-scrollbar .thumb { pointer-events: auto; }
+  .page-scrollbar .thumb:hover,
+  html.is-dragging .page-scrollbar .thumb { background-color: rgba(152, 176, 206, .8); }
   body {
     margin: 0;
     font-family: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", Arial, sans-serif;
@@ -248,7 +271,7 @@
 
 <div class="header">
   <h1>叶初小游戏</h1>
-  <div class="sub">共 <b data-game-total>12</b> 款 · 点击卡片直接开玩 · 标「仅电脑」的需要键盘</div>
+  <div class="sub">共 <b data-game-total>12</b> 款 · 点击卡片直接开玩 · 本站内容仅供娱乐参考，请合理安排游戏时间</div>
 </div>
 
 <div class="container" id="gamesRoot">
@@ -318,6 +341,9 @@
 
 <div class="footer">叶初小游戏 · 挑一个开玩吧</div>
 
+<!-- 叠加式滚动条：原生滚动条已隐藏，避免占位式滚动条在顶部横幅右侧留出缺口 -->
+<div class="page-scrollbar" id="pageScrollbar" aria-hidden="true"><div class="thumb"></div></div>
+
 <script>
 /* 点了哪张卡片就告诉外壳（parent），让侧边栏和顶部标题立刻切过去。
    用 postMessage，file:// 打开也能生效。 */
@@ -350,11 +376,34 @@ if (window.YCGames) {
 </script>
 
 <script>
-/* 细滚动条：滚动时显示、停下 0.7 秒淡出（CSS 里默认是透明的，这里给滚动容器打 .is-scrolling）。
+/* 细滚动条：滚动时显示、停下 0.7 秒淡出。
+   原生滚动条已被 CSS 隐藏（避免占位导致顶部横幅右侧缺口），这里用一条 fixed 的
+   叠加式滚动条复现原来的交互；滚动本身仍是原生的（滚轮 / 触摸 / 键盘都不变）。
    游戏墙是整页滚动，target 会是 document，所以落到 documentElement 上。 */
 (function () {
   var timer = null;
   var cur = null;
+  var bar = document.getElementById('pageScrollbar');
+  var thumb = bar ? bar.querySelector('.thumb') : null;
+  var dragging = null;
+
+  function scrollingElement() {
+    return document.scrollingElement || document.documentElement;
+  }
+
+  /* 按当前滚动位置重算叠加滚动条的高度和位置 */
+  function sync() {
+    if (!thumb) { return; }
+    var doc = scrollingElement();
+    var max = Math.max(0, doc.scrollHeight - doc.clientHeight);
+    if (max <= 0) { thumb.style.height = '0px'; return; }
+    var track = bar.clientHeight;
+    if (track <= 0) { return; }
+    var h = Math.min(track, Math.max(30, track * doc.clientHeight / doc.scrollHeight));
+    var y = (doc.scrollTop / max) * (track - h);
+    thumb.style.height = h + 'px';
+    thumb.style.transform = 'translateY(' + y + 'px)';
+  }
 
   function clearOne(el) {
     if (el && el.classList) { el.classList.remove('is-scrolling'); }
@@ -368,6 +417,7 @@ if (window.YCGames) {
     if (cur && cur !== el) { clearOne(cur); }
     el.classList.add('is-scrolling');
     cur = el;
+    if (el === document.documentElement) { sync(); }
 
     if (timer) { clearTimeout(timer); }
     timer = setTimeout(function () {
@@ -376,6 +426,39 @@ if (window.YCGames) {
       timer = null;
     }, 700);
   }, true);
+
+  window.addEventListener('resize', sync);
+  sync();
+
+  /* 拖动滑块：按指针位移换算成滚动距离；不依赖原生滚动条 */
+  if (bar && thumb) {
+    thumb.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) { return; }
+      var doc = scrollingElement();
+      var max = doc.scrollHeight - doc.clientHeight;
+      var range = bar.clientHeight - thumb.getBoundingClientRect().height;
+      if (max <= 0 || range <= 0) { return; }
+      ev.preventDefault();
+      dragging = { id: ev.pointerId, y: ev.clientY, top: doc.scrollTop, max: max, range: range };
+      document.documentElement.classList.add('is-dragging');
+      try { thumb.setPointerCapture(ev.pointerId); } catch (err) {}
+    });
+
+    thumb.addEventListener('pointermove', function (ev) {
+      if (!dragging || ev.pointerId !== dragging.id) { return; }
+      var doc = scrollingElement();
+      doc.scrollTop = dragging.top + ((ev.clientY - dragging.y) * dragging.max / dragging.range);
+    });
+
+    function endDrag(ev) {
+      if (!dragging || ev.pointerId !== dragging.id) { return; }
+      dragging = null;
+      document.documentElement.classList.remove('is-dragging');
+      try { thumb.releasePointerCapture(ev.pointerId); } catch (err) {}
+    }
+    thumb.addEventListener('pointerup', endDrag);
+    thumb.addEventListener('pointercancel', endDrag);
+  }
 })();
 </script>
 
